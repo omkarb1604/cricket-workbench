@@ -1,20 +1,20 @@
 # Cricket Workbench
 
-A browser-based portfolio prototype exploring match scoring, auction spend and delivery tracking. Choose a guided question and club to see a computed answer, chart and supporting values. Every observation in this edition was invented for the demo.
+[Open the natural-language query console](https://omkarb1604.github.io/cricket-workbench/) · [Read the system architecture](https://omkarb1604.github.io/cricket-workbench/workflow.html)
 
-## Run the demo
+A cricket question needs a population, a denominator, and sometimes a conversation about which player the analyst means. The private workbench uses a React client, FastAPI, a model-driven tool loop, a semantic catalog and DuckDB over SQLite. The public console demonstrates the interaction using a deterministic language parser and a real in-memory SQLite database.
 
-Open `index.html` directly. To host on GitHub Pages, put this directory’s contents in a repository root and select the branch and root folder in Settings → Pages. No install, credentials or build step is required.
+## Three-minute walkthrough
 
-## Two-minute interview walkthrough
+1. Run the opening death-over strike-rate ranking. Inspect the parameterized SQL. The phase is applied before grouping and the minimum ball count after grouping.
+2. Click **Only in 2025**. See which batters still qualify with the original minimum. Empty results retain the filters and SQL.
+3. Click **Resolve a player**. Choose one of the two batters named Vale. The result groups that player’s strike rate by season.
+4. Click **Audit speed coverage**. The mean uses recorded speeds. Tracked counts alongside total balls expose the changing denominator.
 
-1. Open the scoring question. Harbour XI scored 44 runs over six overs. Inspect the values to find the highest-scoring over.
-2. Select the auction question. Two bowler purchases together cost six credits. Switch clubs and compare how spend changes across roles.
-3. Select the pace question for Orchard XI. Four of six readings are available. Expand the values to check the 120.3 km/h mean (rounded to one decimal).
-4. Open **Inside the analysis workflow** for the relationship between the local Cricsheet, auction and NDTV projects.
+## Public data and execution
 
-## Architecture
+The deterministic fixture has 2,880 fictional legal deliveries sampled across 24 fictional match IDs in three seasons. Rows represent sampled events, not complete innings. The score data contains no extras. Tracking deliberately includes missing readings.
 
-`sample.js` supplies fictional inputs → `analyze()` groups or summarizes them for one club → `render()` updates the answer, accessible data table and visual bars. The chart and table share the same result rows. Changing a control recomputes the result without network access. Pace bars start at zero and each chart scales to its largest visible value.
+The parser supports strike rate, boundary share and average speed. Group by batter, phase, season or club. Add a named player, club, phase, season or minimum ball threshold. Follow-ups beginning with “only”, “now”, “and” or “what about” inherit the last successful plan. Unsupported wording prompts clarification. SQL is compiled from a small public catalog and bound parameters. The result table and interpretation come from the executed rows.
 
-`workflow.html` explains where each kind of question fits in the original Codex-assisted workflow. The demo uses a fixed question menu. It runs independently of the original databases, production metric definitions, prompts and semantic layer.
+Serve the directory with a static HTTP server and open index.html. The browser loads an integrity-pinned SQL.js runtime from jsDelivr. All query execution and session state stay in the tab.

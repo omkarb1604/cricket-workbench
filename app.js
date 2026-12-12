@@ -1,31 +1,86 @@
-function analyze(kind, index) {
-  if (kind === 'score') {
-    const overs = sample.overs[index];
-    const total = overs.reduce((sum, runs) => sum + runs, 0);
-    return {source: 'Match events', title: total + ' runs in six overs', note: 'Each bar shows the runs scored in one over.', columns: ['Over', 'Runs'], rows: overs.map((runs, i) => ['Over ' + (i + 1), runs])};
+'use strict';
+const metrics = {
+  strike: {label:'Strike rate', unit:'runs per 100 balls', formula:'100.0 * SUM(runs) / COUNT(*)', meaning:'Batter runs per 100 legal balls in this extras-free sample.'},
+  boundary: {label:'Boundary share', unit:'%', formula:'100.0 * SUM(runs IN (4, 6)) / COUNT(*)', meaning:'Percentage of sampled deliveries hit for four or six.'},
+  speed: {label:'Mean tracked speed', unit:'km/h', formula:'AVG(speed)', meaning:'Arithmetic mean over observed speeds. Missing readings are excluded.'}
+};
+const examples = [...document.querySelectorAll('[data-q]')];
+const field = document.querySelector('#question');
+const result = document.querySelector('#result');
+let db, previous;
+function parse(question, resolved) {
+  let words = question.toLowerCase().replace(/[’']/g,'').replace(/[?,.!]/g,' ').trim();
+  const take = re => {const m=words.match(re); if(m) words=words.replace(re,' '); return m;};
+  const follow = take(/^(?:and\b|what about\b|now\b|only\b|instead\b)/);
+  if(follow && !previous) throw Error('Run a question first to establish the scope.');
+  const p = follow ? {...previous} : {group:'batter',min:0};
+  const metric = take(/\b(?:strike rate|scoring rate|boundary (?:share|percentage|rate)|average speed|mean speed|pace coverage)\b/);
+  if(metric) p.metric = /speed|pace/.test(metric[0])?'speed':/boundary/.test(metric[0])?'boundary':'strike';
+  const group = take(/\bby (phase|season|club|batter)s?\b/);
+  if(group) p.group=group[1];
+  const phase = take(/\b(death|middle|powerplay)(?: overs?)?\b/);
+  if(phase)p.phase=phase[1][0].toUpperCase()+phase[1].slice(1);
+  const season=take(/\b(202[3-5])\b/);
+  if(season)p.season=Number(season[0]);
+  const club=take(/\b(harbour|orchard)(?: xi)?\b/);
+  if(club)p.club=club[1][0].toUpperCase()+club[1].slice(1);
+  const floor=take(/\b(?:at least|minimum(?: of)?) (\d+) (?:balls|deliveries)\b/);
+  if(floor)p.min=Number(floor[1]);
+  const name=take(/\b(?:(?:mira|arun) vale|eli moss|tara shah|noor finn|ira cole|vale)s?\b/);
+  let candidates=[];
+  if(name){
+    const mention=name[0].replace(/s$/,'');
+    candidates=players.filter(n=>n.toLowerCase().includes(mention));
+    p.player=resolved||candidates[0];
   }
-  if (kind === 'auction') {
-    const totals = new Map();
-    for (const [role, price] of sample.purchases[index]) totals.set(role, (totals.get(role) || 0) + price);
-    const rows = [...totals].sort((a, b) => b[1] - a[1]);
-    return {source: 'Auction purchases', title: rows[0][0] + ' leads at ' + rows[0][1] + ' credits', note: 'Winning prices grouped by player role. Credits are fictional auction units.', columns: ['Role', 'Credits'], rows};
-  }
-  const speeds = sample.speeds[index];
-  const known = speeds.filter(v => v !== null);
-  const mean = known.reduce((sum, speed) => sum + speed, 0) / known.length;
-  return {source: 'Tracking observations', title: mean.toFixed(1) + ' km/h average', note: 'Speed available for ' + known.length + ' of ' + speeds.length + ' deliveries. The average uses recorded speeds only.', columns: ['Delivery', 'Speed (km/h)'], rows: speeds.map((speed, i) => ['Ball ' + (i + 1), speed])};
+  if(take(/\ball seasons\b/))delete p.season;
+  if(take(/\ball phases\b/))delete p.phase;
+  if(take(/\ball clubs\b/))delete p.club;
+  words=words.replace(/\b(rank|compare|show|me|the|by|batters|batting|players|in|during|for|with|at|of|their|across|to|please|and|only|what|is|was)\b/g,' ').trim();
+  if(words||!p.metric)throw Error('This question is outside the demo grammar. Try strike rate, boundary share or average speed, grouped by batter, phase, club or season. Filter by club, player, phase, 2023–2025, or a minimum ball count.');
+  return {p,candidates};
 }
-function render() {
-  const el = id => document.getElementById(id);
-  const result = analyze(el('question').value, el('club').selectedIndex);
-  el('source').textContent = result.source;
-  el('answer').textContent = result.title;
-  el('detail').textContent = result.note;
-  const max = Math.max(...result.rows.map(row => row[1] || 0));
-  el('head').innerHTML = '<tr>' + result.columns.map(name => '<th scope="col">' + name + '</th>').join('') + '</tr>';
-  // Labels and numbers below come exclusively from bundled fixtures.
-  el('rows').innerHTML = result.rows.map(([label, value]) => '<tr><th scope="row">' + label + '</th><td>' + (value ?? 'Missing') + '</td></tr>').join('');
-  el('chart').innerHTML = result.rows.map(([label, value]) => '<div class="bar"><span>' + label + '</span><span class="track"><i style="width:' + (100 * value / max) + '%"></i></span><b>' + (value ?? 'Missing') + '</b></div>').join('');
+function execute(p){
+  const filters=['club','season','phase','player'].filter(k=>p[k]!==undefined);
+  const sql=['SELECT '+p.group+' AS cohort,','       ROUND('+metrics[p.metric].formula+', 2) AS value,','       COUNT(*) AS balls, COUNT(speed) AS tracked','FROM balls'];
+  if(filters.length)sql.push('WHERE '+filters.map(k=>(k==='player'?'batter':k)+' = ?').join(' AND '));
+  sql.push('GROUP BY '+p.group,'HAVING COUNT(*) >= ?','ORDER BY '+(p.group==='season'?'cohort ASC':'value DESC, cohort ASC'));
+  const params=[...filters.map(k=>p[k]),p.min];
+  const stmt=db.prepare(sql.join('\n'));const rows=[];
+  try{stmt.bind(params);while(stmt.step())rows.push(stmt.getAsObject());}finally{stmt.free();}
+  return {rows,sql:sql.join('\n'),params};
 }
-document.querySelectorAll('select').forEach(select => select.addEventListener('change', render));
-render();
+function node(tag,text,parent=result){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;}
+function run(resolved){
+  result.replaceChildren();
+  try{
+    const {p,candidates}=parse(field.value,resolved);
+    if(candidates.length>1&&!resolved){
+      node('h2','Which Vale?');node('p','Two batters match this surname. Choose the identity to use for this question.');
+      candidates.forEach(n=>node('button',n).onclick=()=>run(n));return;
+    }
+    const {rows,sql,params}=execute(p);previous=p;
+    const m=metrics[p.metric];
+    node('small','QUERY RESULT');node('h2',m.label+' by '+p.group);
+    const scope=[p.club,p.player,p.phase,p.season,p.min?'Minimum '+p.min+' balls':null].filter(Boolean);
+    node('p',scope.join(' · ')||'All sampled deliveries');
+    if(rows.length){
+      const row=rows[0];
+      node('p',p.group==='season'?rows.map(r=>r.cohort+': '+(r.value??'unavailable')).join(' · ')+' '+m.unit:row.cohort+' leads this comparison at '+(row.value??'unavailable')+' '+m.unit+' across '+row.balls+' sampled balls.');
+      const wrap=node('div','');wrap.className='scroll';const table=node('table','',wrap);
+      const head=node('tr','',node('thead','',table));
+      [p.group,m.label+' ('+m.unit+')','Balls',...(p.metric==='speed'?['Tracked','Coverage']:[])].forEach(v=>node('th',v,head));
+      const body=node('tbody','',table);
+      rows.forEach(r=>{const tr=node('tr','',body);[r.cohort,r.value??'—',r.balls,...(p.metric==='speed'?[r.tracked,Math.round(100*r.tracked/r.balls)+'%']:[])].forEach(v=>node('td',v,tr));});
+    }else node('p','No cohort meets these filters and the minimum ball count.');
+    const d=node('details','');node('summary','Inspect executed SQL and bindings',d);node('pre',sql+'\n\nBindings: '+JSON.stringify(params),d);
+    const coverage=rows.reduce((a,r)=>[a[0]+r.tracked,a[1]+r.balls],[0,0]);
+    node('h3','What supports this answer?');node('p',m.meaning+' '+(p.metric==='speed'?'Tracked '+coverage[0]+' of '+coverage[1]+' balls across returned groups. Missing speeds can bias the comparison.':p.min?'The minimum applies after grouping. Smaller cohorts drop out.':'No minimum sample size was requested. Check the ball counts before interpreting a ranking.'));
+    node('small','Refine this result');const nav=node('nav','');
+    ['Only in 2025','Now by season','Now with at least 50 balls'].forEach(q=>node('button',q,nav).onclick=()=>ask(q));
+  }catch(e){node('h2','Question needs clarification');node('p',e.message);}
+}
+function ask(q){field.value=q;run();}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();run();};
+examples.forEach(b=>b.onclick=()=>ask(b.dataset.q));
+(async()=>{try{const SQL=await initSqlJs();db=new SQL.Database();seed(db);document.querySelector('#run').disabled=false;run();}catch{result.textContent='The SQLite runtime could not load. Reload with a network connection or open System architecture above.';}})();
