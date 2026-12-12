@@ -11,7 +11,7 @@ let db, previous;
 function parse(question, resolved) {
   let words = question.toLowerCase().replace(/[’']/g,'').replace(/[?,.!]/g,' ').trim();
   const take = re => {const m=words.match(re); if(m) words=words.replace(re,' '); return m;};
-  const follow = take(/^(?:and\b|what about\b|now\b|only\b|instead\b)/);
+  const follow = take(/^(?:how does that change\b|and\b|what about\b|now\b|only\b|instead\b)/);
   if(follow && !previous) throw Error('Run a question first to establish the scope.');
   const p = follow ? {...previous} : {group:'batter',min:0};
   const metric = take(/\b(?:strike rate|scoring rate|boundary (?:share|percentage|rate)|average speed|mean speed|pace coverage)\b/);
@@ -59,19 +59,30 @@ function run(resolved){
       node('h2','Which Kohli?');node('p','Two batters match this surname. Choose the identity to use for this question.');
       candidates.forEach(n=>node('button',n).onclick=()=>run(n));return;
     }
-    const {rows,sql,params}=execute(p);previous=p;
+    const {rows,sql,params}=execute(p);
+    previous=p;
+    const comparePhases=p.metric==='strike' && p.group==='season' && p.phase==='Death';
+    const baseline=new Map();
+    if(comparePhases){
+      const allPhases={...p};delete allPhases.phase;
+      for(const row of execute(allPhases).rows) baseline.set(row.cohort,row.value);
+    }
     const m=metrics[p.metric];
     node('small','QUERY RESULT');node('h2',m.label+' by '+p.group);
     const scope=[p.club,p.player,p.phase,p.season,p.min?'Minimum '+p.min+' balls':null].filter(Boolean);
     node('p',scope.join(' · ')||'All sampled deliveries');
+    if(p.player==='Virat Kohli' && p.metric==='strike' && p.group==='season' && !p.phase){
+      const q='How does that change in the death overs?';
+      node('button',q).onclick=()=>ask(q);
+    }
     if(rows.length){
       const row=rows[0];
       node('p',p.group==='season'?rows.map(r=>r.cohort+': '+(r.value??'unavailable')).join(' · ')+' '+m.unit:row.cohort+' leads this comparison at '+(row.value??'unavailable')+' '+m.unit+' across '+row.balls+' sampled balls.');
       const wrap=node('div','');wrap.className='scroll';const table=node('table','',wrap);
       const head=node('tr','',node('thead','',table));
-      [p.group,m.label+' ('+m.unit+')','Balls',...(p.metric==='speed'?['Tracked','Coverage']:[])].forEach(v=>node('th',v,head));
+      [p.group,m.label+' ('+m.unit+')',...(comparePhases?['All phases','Difference']:[]),'Balls',...(p.metric==='speed'?['Tracked','Coverage']:[])].forEach(v=>node('th',v,head));
       const body=node('tbody','',table);
-      rows.forEach(r=>{const tr=node('tr','',body);[r.cohort,r.value??'—',r.balls,...(p.metric==='speed'?[r.tracked,Math.round(100*r.tracked/r.balls)+'%']:[])].forEach(v=>node('td',v,tr));});
+      rows.forEach(r=>{const tr=node('tr','',body);[r.cohort,r.value??'—',...(comparePhases?[baseline.get(r.cohort),(r.value-baseline.get(r.cohort)).toFixed(2)]:[]),r.balls,...(p.metric==='speed'?[r.tracked,Math.round(100*r.tracked/r.balls)+'%']:[])].forEach(v=>node('td',v,tr));});
     }else node('p','No cohort meets these filters and the minimum ball count.');
     const d=node('details','');node('summary','Inspect executed SQL and bindings',d);node('pre',sql+'\n\nBindings: '+JSON.stringify(params),d);
     const coverage=rows.reduce((a,r)=>[a[0]+r.tracked,a[1]+r.balls],[0,0]);
