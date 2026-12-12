@@ -8,12 +8,12 @@ A cricket question needs a population, a denominator, and sometimes a conversati
 
 1. Run the opening death-over strike-rate ranking. Inspect the parameterized SQL. The phase is applied before grouping and the minimum ball count after grouping.
 2. Click **Only in 2025**. See which batters still qualify with the original minimum. Empty results retain the filters and SQL.
-3. Click **Resolve a player**. Choose one of the two batters named Vale. The result groups that player’s strike rate by season.
+3. Click **Explore Virat Kohli**. The full name resolves directly. Try just “Kohli” to trigger a choice. The result groups that player’s strike rate by season.
 4. Click **Audit speed coverage**. The mean uses recorded speeds. Tracked counts alongside total balls expose the changing denominator.
 
 ## Public data and execution
 
-The deterministic fixture has 2,880 fictional legal deliveries sampled across 24 fictional match IDs in three seasons. Rows represent sampled events, not complete innings. The score data contains no extras. Tracking deliberately includes missing readings.
+Virat Kohli is a real name used with synthetic numbers. Arun Kohli is fictional. The deterministic fixture has 2,880 fictional legal deliveries sampled across 24 fictional match IDs in three seasons. Rows represent sampled events, not complete innings. The score data contains no extras. Tracking deliberately includes missing readings.
 
 The parser supports strike rate, boundary share and average speed. Group by batter, phase, season or club. Add a named player, club, phase, season or minimum ball threshold. Follow-ups beginning with “only”, “now”, “and” or “what about” inherit the last successful plan. Unsupported wording prompts clarification. SQL is compiled from a small public catalog and bound parameters. The result table and interpretation come from the executed rows.
 

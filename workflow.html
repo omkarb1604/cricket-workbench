@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>System architecture · Cricket Workbench</title><link rel="stylesheet" href="style.css"></head><body><header><b>Cricket Workbench</b><a href="index.html">Open query console ↗</a></header><main><h1>Inside the workbench.</h1><p class="lede">A query can execute successfully and still answer the wrong cricket question. I designed the local workbench around that distinction: resolve who the analyst means, make the metric explicit, and return enough evidence to challenge the result.</p>
 <figure id="query-path" class="query-path" aria-labelledby="path-title">
-<figcaption><small>Local model-backed workbench</small><h2 id="path-title">One question through the system</h2></figcaption>
-<blockquote>“Show Vale’s strike rate by season.”</blockquote>
+<figcaption><small>Local model-backed workbench · synthetic example</small><h2 id="path-title">One question through the system</h2></figcaption>
+<blockquote>“Show Virat Kohli’s strike rate by season.”</blockquote>
 <ol class="path-stages">
 <li><strong>Ground the question</strong><div><b>FastAPI → orchestrator → model</b><p>The turn carries a session ID. The semantic layer supplies the delivery schema, strike-rate definition and player vocabulary.</p></div></li>
-<li><strong>Resolve “Vale”</strong><div><b>Entity search → clarification</b><p>The tool finds Mira Vale and Arun Vale. The analyst picks Mira. Session memory retains her identity and the orchestrator resumes the question.</p></div></li>
-<li><strong>Execute the SQL</strong><div><b>SQL tool → DuckDB → SQLite source</b><p>Filter to Mira, group deliveries by season and calculate strike rate within each group.</p><span class="branch">On error ↶ Return the database message to the model for repair. Three execution attempts maximum.</span></div></li>
-<li><strong>Check the answer</strong><div><b>Finalization tool → confidence assembly</b><dl class="check-grid"><dt>Execution</dt><dd>Did the query run?</dd><dt>Meaning</dt><dd>Right metric and grouping?</dd><dt>Coverage</dt><dd>Which seasons have data?</dd><dt>Ambiguity</dt><dd>Was Mira confirmed?</dd></dl></div></li>
+<li><strong>Resolve “Virat Kohli”</strong><div><b>Entity search → session memory</b><p>The full name matches one player. A surname-only request for “Kohli” matches two sample identities and asks the analyst to choose. The session retains the resolved identity.</p></div></li>
+<li><strong>Execute the SQL</strong><div><b>SQL tool → DuckDB → SQLite source</b><p>Filter to Virat Kohli, group deliveries by season and calculate strike rate within each group.</p><span class="branch">On error ↶ Return the database message to the model for repair. Three execution attempts maximum.</span></div></li>
+<li><strong>Check the answer</strong><div><b>Finalization tool → confidence assembly</b><dl class="check-grid"><dt>Execution</dt><dd>Did the query run?</dd><dt>Meaning</dt><dd>Right metric and grouping?</dd><dt>Coverage</dt><dd>Which seasons have data?</dd><dt>Ambiguity</dt><dd>Was the player uniquely resolved?</dd></dl></div></li>
 <li><strong>Return the evidence</strong><div><b>API → analyst</b><p>Season-by-season results, chart, narrative, executed SQL, confidence fields and tool trace. “Only in 2025” reuses the resolved player.</p></div></li>
 </ol><a href="index.html">Try this example in the guided public console ↗</a></figure>
 

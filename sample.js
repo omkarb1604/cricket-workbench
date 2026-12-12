@@ -1,6 +1,6 @@
 // Deliberately fictional, reproducible observations. One row per legal ball.
 // Each match contains 20 sampled overs split between the two batting clubs.
-const players = ["Mira Vale", "Arun Vale", "Eli Moss", "Tara Shah", "Noor Finn", "Ira Cole"];
+const players = ["Virat Kohli", "Arun Kohli", "Eli Moss", "Tara Shah", "Noor Finn", "Ira Cole"];
 function seed(db) {
   db.run('CREATE TABLE balls(match_id INTEGER, season INTEGER, club TEXT, batter TEXT, phase TEXT, runs INTEGER, speed REAL)');
   let state = 81921;

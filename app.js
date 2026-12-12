@@ -26,7 +26,7 @@ function parse(question, resolved) {
   if(club)p.club=club[1][0].toUpperCase()+club[1].slice(1);
   const floor=take(/\b(?:at least|minimum(?: of)?) (\d+) (?:balls|deliveries)\b/);
   if(floor)p.min=Number(floor[1]);
-  const name=take(/\b(?:(?:mira|arun) vale|eli moss|tara shah|noor finn|ira cole|vale)s?\b/);
+  const name=take(/\b(?:(?:virat|arun) kohli|eli moss|tara shah|noor finn|ira cole|kohli)s?\b/);
   let candidates=[];
   if(name){
     const mention=name[0].replace(/s$/,'');
@@ -56,7 +56,7 @@ function run(resolved){
   try{
     const {p,candidates}=parse(field.value,resolved);
     if(candidates.length>1&&!resolved){
-      node('h2','Which Vale?');node('p','Two batters match this surname. Choose the identity to use for this question.');
+      node('h2','Which Kohli?');node('p','Two batters match this surname. Choose the identity to use for this question.');
       candidates.forEach(n=>node('button',n).onclick=()=>run(n));return;
     }
     const {rows,sql,params}=execute(p);previous=p;
