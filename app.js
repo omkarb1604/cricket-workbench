@@ -6,7 +6,9 @@ const metrics = {
 };
 const examples = [...document.querySelectorAll('[data-q]')];
 const field = document.querySelector('#question');
-const result = document.querySelector('#result');
+const thread = document.querySelector('#thread');
+let result=thread;
+const opening = examples[0].dataset.q;
 let db, previous;
 function parse(question, resolved) {
   let words = question.toLowerCase().replace(/[’']/g,'').replace(/[?,.!]/g,' ').trim();
@@ -52,12 +54,20 @@ function execute(p){
 }
 function node(tag,text,parent=result){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;}
 function run(resolved){
-  result.replaceChildren();
+  const question=field.value.trim();
+  if(!db || !question)return;
+  thread.querySelectorAll('article button').forEach(b=>b.disabled=true);
+  const turn=node('div','',thread);turn.className='turn';
+  node('p',question,turn).className='user';
+  result=node('article','',turn);
+  field.value='';
+  turn.scrollIntoView({block:'start'});
+
   try{
-    const {p,candidates}=parse(field.value,resolved);
+    const {p,candidates}=parse(question,resolved);
     if(candidates.length>1&&!resolved){
       node('h2','Which Kohli?');node('p','Two batters match this surname. Choose the identity to use for this question.');
-      candidates.forEach(n=>node('button',n).onclick=()=>run(n));return;
+      candidates.forEach(n=>node('button',n).onclick=()=>{field.value=question;run(n);});return;
     }
     const {rows,sql,params}=execute(p);
     previous=p;
@@ -68,7 +78,7 @@ function run(resolved){
       for(const row of execute(allPhases).rows) baseline.set(row.cohort,row.value);
     }
     const m=metrics[p.metric];
-    node('small','QUERY RESULT');node('h2',m.label+' by '+p.group);
+    node('small','CRICKET LAB');node('h2',m.label+' by '+p.group);
     const scope=[p.club,p.player,p.phase,p.season,p.min?'Minimum '+p.min+' balls':null].filter(Boolean);
     node('p',scope.join(' · ')||'All sampled deliveries');
     if(p.player==='Virat Kohli' && p.metric==='strike' && p.group==='season' && !p.phase){
@@ -78,6 +88,9 @@ function run(resolved){
     if(rows.length){
       const row=rows[0];
       node('p',p.group==='season'?rows.map(r=>r.cohort+': '+(r.value??'unavailable')).join(' · ')+' '+m.unit:row.cohort+' leads this comparison at '+(row.value??'unavailable')+' '+m.unit+' across '+row.balls+' sampled balls.');
+      const chart=node('div','');chart.className='chart';chart.setAttribute('aria-hidden','true');
+      const max=Math.max(1,...rows.map(r=>r.value));
+      rows.forEach(r=>{const line=node('div','',chart);node('span',r.cohort,line);const bar=node('i','',line);bar.style.width=(100*r.value/max)+'%';node('b',r.value??'—',line);});
       const wrap=node('div','');wrap.className='scroll';const table=node('table','',wrap);
       const head=node('tr','',node('thead','',table));
       [p.group,m.label+' ('+m.unit+')',...(comparePhases?['All phases','Difference']:[]),'Balls',...(p.metric==='speed'?['Tracked','Coverage']:[])].forEach(v=>node('th',v,head));
@@ -86,12 +99,16 @@ function run(resolved){
     }else node('p','No cohort meets these filters and the minimum ball count.');
     const d=node('details','');node('summary','Inspect executed SQL and bindings',d);node('pre',sql+'\n\nBindings: '+JSON.stringify(params),d);
     const coverage=rows.reduce((a,r)=>[a[0]+r.tracked,a[1]+r.balls],[0,0]);
+    const checks=node('ul','');checks.className='checks';checks.setAttribute('aria-label','Query checks');
+    ['Execution · SQL succeeded','Metric · '+m.label,'Coverage · '+(p.metric==='speed'?coverage[0]+'/'+coverage[1]+' tracked':coverage[1]+' balls'),'Identity · '+(p.player||'all players')].forEach(check=>node('li',check,checks));
     node('h3','What supports this answer?');node('p',m.meaning+' '+(p.metric==='speed'?'Tracked '+coverage[0]+' of '+coverage[1]+' balls across returned groups. Missing speeds can bias the comparison.':p.min?'The minimum applies after grouping. Smaller cohorts drop out.':'No minimum sample size was requested. Check the ball counts before interpreting a ranking.'));
     node('small','Refine this result');const nav=node('nav','');
     ['Only in 2025','Now by season','Now with at least 50 balls'].forEach(q=>node('button',q,nav).onclick=()=>ask(q));
   }catch(e){node('h2','Question needs clarification');node('p',e.message);}
 }
 function ask(q){field.value=q;run();}
+function reset(){previous=undefined;thread.replaceChildren();ask(opening);}
+document.querySelector('#reset').onclick=()=>{if(db)reset();};
 document.querySelector('form').onsubmit=e=>{e.preventDefault();run();};
 examples.forEach(b=>b.onclick=()=>ask(b.dataset.q));
-(async()=>{try{const SQL=await initSqlJs();db=new SQL.Database();seed(db);document.querySelector('#run').disabled=false;run();}catch{result.textContent='The SQLite runtime could not load. Reload with a network connection or open System architecture above.';}})();
+(async()=>{try{const SQL=await initSqlJs();db=new SQL.Database();seed(db);document.querySelector('#run').disabled=false;reset();}catch{thread.textContent='The SQLite runtime could not load. Reload with a network connection or open System architecture above.';}})();

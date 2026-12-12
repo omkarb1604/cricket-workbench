@@ -7,9 +7,11 @@ A cricket question needs a population, a denominator, and sometimes a conversati
 ## Three-minute walkthrough
 
 1. Open the console. Virat Kohli’s synthetic strike rate is already grouped by season.
-2. Click **How does that change in the death overs?** The same player and grouping carry forward. Compare the death-over rate with the all-phase rate and inspect the difference in runs per 100 balls.
+2. In the conversation thread, click **How does that change in the death overs?** The same player and grouping carry forward. Compare the death-over rate with the all-phase rate and inspect the difference in runs per 100 balls.
 3. Inspect the SQL bindings for the phase and player. Try the surname “Kohli” alone in the opening question to see identity clarification.
 4. Click **Audit speed coverage**. The mean uses recorded speeds. Tracked counts alongside total balls expose the changing denominator.
+
+Use the sidebar to start another question, the composer for a follow-up, and **Reset conversation** to return to the opening turn. The header links to the architecture decisions.
 
 ## Public data and execution
 
